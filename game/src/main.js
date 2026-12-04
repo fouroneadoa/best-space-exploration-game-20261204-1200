@@ -1,10 +1,10 @@
 // PERIAPSIS — game boot. Owns the loop, the screen switch, the ?shot= staging
 // (deterministic frames for the dossier) and the ?phase=fly hook that skips
 // the title straight into gameplay.
-import { Route, STEP } from './src/world.js';
-import { Input } from './src/input.js';
-import { stageShot } from './src/shots.js';
-import { drawCockpit, drawChart, drawDebrief, drawTitle, VIEW_W, VIEW_H } from './src/render.js';
+import { Route, STEP } from './world.js';
+import { Input } from './input.js';
+import { stageShot } from './shots.js';
+import { drawCockpit, drawChart, drawDebrief, drawTitle, VIEW_W, VIEW_H } from './render.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -40,22 +40,31 @@ if (shot) {
     const act = input.poll();
     if (screen === 'title' && act.confirm) {
       route.reset();
+      route.phase = 'fly';
       screen = 'cockpit';
     }
     if (screen === 'cockpit') {
-      if (act.burn) route.burn();
-      else if (act.hold) route.hold();
-      if (act.scan) route.scan();
-      if (act.land) route.land();
-      if (act.jettison) route.jettison();
-      if (act.chart) screen = 'chart';
-      route.step(STEP, input.thrust, input.steer);
-      if (route.over) screen = 'debrief';
+      if (act.chart) {
+        screen = 'chart';
+      } else {
+        // One input object per frame: thrust/steer held, actions edge-triggered.
+        route.step(STEP, {
+          thrust: input.thrust,
+          steer: input.steer,
+          burn: act.burn,
+          hold: act.hold,
+          scan: act.scan,
+          land: act.land,
+          jettison: act.jettison,
+        });
+        if (route.over) screen = 'debrief';
+      }
     } else if (screen === 'chart' && (act.back || act.chart)) {
       screen = 'cockpit';
     }
     if (screen === 'debrief' && act.confirm) {
       route.reset();
+      route.phase = 'fly';
       screen = 'cockpit';
     }
     draw[screen]();

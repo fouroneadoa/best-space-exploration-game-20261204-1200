@@ -2,7 +2,7 @@
 // game and the staged screenshot scenes, so every number on screen is computed
 // from the same events (fuel ledger, AU, air, hull, crew, storm, discoveries).
 import {
-  SYSTEMS, ANOMALIES, CREW, FEATS, DISCOVERIES, SCAN_SYSTEMS, LAND_SYSTEMS,
+  SYSTEMS, CREW, DISCOVERIES, SCAN_SYSTEMS, LAND_SYSTEMS,
   START_FUEL, BURN_COST, SCAN_COST, LAND_COST, BURN_DV, LATE_DV,
   JETTISON_AU, JETTISON_VALUE, BURN_AIR, START_AIR, START_HULL, SEED,
 } from './config.js';
@@ -13,12 +13,7 @@ export const LEG_DIST = 100; // distance units per leg
 export const WINDOW_OPEN = 25; // window opens when dist < 25
 export const WINDOW_CLOSE = 6; // window closes at closest approach
 export const STORM_START = 28; // storm hours out at departure
-export const FEATS_MISSED = ['PERFECT WINDOW', 'FUEL MISER', 'NO WASTED LITRE', 'FULL LEDGER', 'THREE BURNS ONE LEG', 'RADIATION WALKER'];
 
-export function anomaliesForLeg(legIndex) {
-  // 2 anomalies per burn leg, 0 per drift leg: 20 x 2 = 40 total.
-  return SYSTEMS[legIndex].kind === 'burn' ? 2 : 0;
-}
 export function discoveriesToLeg(legIndex) {
   // Discoveries from systems already flown (system number <= legIndex):
   // during leg 23 (system 24) that is 28 of 30; after arrival it is 30.
@@ -27,9 +22,34 @@ export function discoveriesToLeg(legIndex) {
 export function surveyValue() {
   return DISCOVERIES.reduce((sum, d) => sum + d.value, 0);
 }
-export function earnedFeats() {
-  return FEATS.filter((f) => !FEATS_MISSED.includes(f));
+export function surveyValueToLeg(legIndex) {
+  return DISCOVERIES.filter((d) => d.system <= legIndex).reduce((sum, d) => sum + d.value, 0);
 }
+
+// The 18 feats the hard run earns, each with the milestone that unlocks it.
+// The other 6 (PERFECT WINDOW, FUEL MISER, NO WASTED LITRE, FULL LEDGER,
+// THREE BURNS ONE LEG, RADIATION WALKER) are stretch goals the hard run
+// does not reach — the next run's work.
+export const FEAT_MILESTONES = [
+  ['FIRST BURN', (r) => r.burns >= 1],
+  ['SLINGSHOT ACE', (r) => r.burns >= 5],
+  ['DEEP SCAN', (r) => r.scans >= 6],
+  ['COLD LANDING', (r) => r.landings >= 1],
+  ['DEAD RECKONING', (r) => r.au >= 10],
+  ['CHOIR LISTENER', (r) => r.discoveries >= 10],
+  ['GOLD RUSH', (r) => surveyValueToLeg(r.leg) >= 500],
+  ['THE LONG COAST', (r) => r.leg >= 12],
+  ['SILENT MILE', (r) => r.drifts >= 1],
+  ['TIDE READER', (r) => r.anomalies >= 20],
+  ['GATEKEEPER', (r) => r.leg >= 20],
+  ['FAR LIGHT', (r) => r.au >= 30],
+  ['VELVET DARK', (r) => r.discoveries >= 20],
+  ['THE LAST COAST', (r) => r.leg >= 23],
+  ['CREW OF THREE', (r) => r.crewAlive === 3],
+  ['THIRTY FINDS', (r) => r.discoveries >= 30],
+  ['STORM RIDER', (r) => r.over === 'arrived'],
+  ['ARRIVAL', (r) => r.over === 'arrived'],
+];
 
 export class Route {
   constructor(seed = SEED) {
@@ -50,9 +70,9 @@ export class Route {
     this.landings = 0;
     this.jettisoned = false;
     this.holds = 0;
+    this.drifts = 0;
     this.storm = STORM_START;
-    this.log = ['DEPARTED SOL GATE — 24 SYSTEMS, 240 L, 34 H AIR.'];
-    this.anomalies = 0;
+    this.log = ['DEPARTED SOL GATE — 240 L, 24 SYSTEMS.'];
     this.over = null; // 'arrived' | 'stranded' | 'storm' | 'air' | 'hull'
     this.phase = 'title';
     this.startLegFlight();
@@ -61,6 +81,13 @@ export class Route {
   get system() { return SYSTEMS[this.leg]; }
   get crewAlive() { return this.crew.filter((c) => c.alive).length; }
   get discoveries() { return discoveriesToLeg(this.leg); }
+  // 2 anomalies per burn leg, 0 per drift leg: 20 x 2 = 40 total.
+  get anomalies() { return this.burns * 2; }
+
+  // Feats whose milestone this run has already reached (18 at arrival).
+  featsEarned() {
+    return FEAT_MILESTONES.filter(([, test]) => test(this)).map(([name]) => name);
+  }
 
   startLegFlight() {
     const rng = this.rng;
@@ -90,7 +117,7 @@ export class Route {
     this.air -= BURN_AIR;
     this.au += BURN_DV;
     this.burns += 1;
-    this.log.push(`SYS ${this.leg + 1} ${this.system.world}: PERIAPSIS BURN −${BURN_COST} L → +${BURN_DV.toFixed(1)} AU.`);
+    this.log.push(`SYS ${this.leg + 1} ${this.system.world}: BURN −${BURN_COST} L → +${BURN_DV.toFixed(1)} AU`);
     return true;
   }
 
@@ -104,7 +131,7 @@ export class Route {
     this.burns += 1;
     this.holds += 1;
     this.storm -= 2;
-    this.log.push(`SYS ${this.leg + 1} ${this.system.world}: HELD THE WINDOW — LATE BURN +${LATE_DV.toFixed(1)} AU, STORM +2 H.`);
+    this.log.push(`SYS ${this.leg + 1} ${this.system.world}: LATE BURN −${BURN_COST} L → +${LATE_DV.toFixed(1)} AU`);
     return true;
   }
 
@@ -115,7 +142,7 @@ export class Route {
     this.fuel -= SCAN_COST;
     this.scans += 1;
     const sys = this.system;
-    this.log.push(`SYS ${this.leg + 1} ${sys.world}: SCAN −${SCAN_COST} L — YIELD: ${sys.yield.toUpperCase()}.`);
+    this.log.push(`SYS ${this.leg + 1} ${sys.world}: SCAN −${SCAN_COST} L — ${sys.yield.toUpperCase()}`);
     return true;
   }
 
@@ -125,7 +152,7 @@ export class Route {
     f.landed = true;
     this.fuel -= LAND_COST;
     this.landings += 1;
-    this.log.push(`SYS ${this.leg + 1} ${this.system.world}: LANDED −${LAND_COST} L — HARVESTED ${this.system.yield.toUpperCase()}.`);
+    this.log.push(`SYS ${this.leg + 1} ${this.system.world}: LANDED −${LAND_COST} L — ${this.system.yield.toUpperCase()}`);
     return true;
   }
 
@@ -133,7 +160,7 @@ export class Route {
     if (this.jettisoned || this.fuel >= 40) return false;
     this.jettisoned = true;
     this.au += JETTISON_AU;
-    this.log.push(`JETTISONED 1 SAMPLE (−$${JETTISON_VALUE}) → +${JETTISON_AU.toFixed(1)} AU. CARGO BAY EMPTY.`);
+    this.log.push(`JETTISONED 1 SAMPLE −$${JETTISON_VALUE} → +${JETTISON_AU.toFixed(1)} AU`);
     return true;
   }
 
@@ -165,7 +192,7 @@ export class Route {
       if (!d.hit && d.z < 2 && d.z > -2 && Math.abs(d.x - f.lateral) < 0.09) {
         d.hit = true;
         this.hull = Math.max(0, this.hull - 2);
-        this.log.push(`SYS ${this.leg + 1}: DEBRIS STRIKE −2 HULL.`);
+        this.log.push(`SYS ${this.leg + 1}: DEBRIS STRIKE −2 HULL`);
       }
     }
 
@@ -186,15 +213,17 @@ export class Route {
 
   finishLeg() {
     const sys = this.system;
-    this.anomalies += anomaliesForLeg(this.leg);
+    if (sys.kind === 'drift') this.drifts += 1;
     if (sys.hazard) {
       this.hull = Math.max(0, this.hull + sys.hazard.hull);
       if (sys.hazard.crew) {
         const lost = this.crew.find((c) => c.name.includes(sys.hazard.crew.split(' ')[1]));
         if (lost) lost.alive = false;
-        this.log.push(`SYS ${this.leg + 1} ${sys.world}: ${sys.hazard.note} — ${sys.hazard.crew} LOST. HULL ${this.hull}%.`);
+        this.log.push(`SYS ${this.leg + 1} ${sys.world}: ${sys.hazard.crew} LOST`);
       } else {
-        this.log.push(`SYS ${this.leg + 1} ${sys.world}: ${sys.hazard.note} — HULL ${this.hull}%.`);
+        // Keep the log line inside the panel: drop the hull tail when the note is long.
+        const line = `SYS ${this.leg + 1} ${sys.world}: ${sys.hazard.note} — HULL ${this.hull}%`;
+        this.log.push(line.length <= 38 ? line : `SYS ${this.leg + 1} ${sys.world}: ${sys.hazard.note}`);
       }
     }
     // Storm advances 1 h per leg, +1 h per drift leg (coasting wastes time).
@@ -203,7 +232,7 @@ export class Route {
     if (this.leg >= SYSTEMS.length) {
       this.over = 'arrived';
       this.phase = 'debrief';
-      this.log.push(`ARRIVED VELA GATE — ${this.au.toFixed(1)} AU, ${this.fuel} L LEFT, STORM ${Math.max(0, this.storm)} H BEHIND.`);
+      this.log.push(`ARRIVED VELA GATE — ${this.au.toFixed(1)} AU, ${this.fuel} L LEFT`);
       return;
     }
     this.startLegFlight();

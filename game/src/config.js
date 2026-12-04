@@ -109,7 +109,8 @@ export const DISCOVERIES = [
 ];
 
 // Scan plan: the 12 systems scanned on the hard run (scan reveals yield, costs 2 L).
-export const SCAN_SYSTEMS = [2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 19];
+// Both landing systems are scanned first — a blind landing wastes 14 L.
+export const SCAN_SYSTEMS = [2, 3, 5, 6, 7, 8, 9, 11, 12, 14, 15, 16];
 // Landing systems (cost 14 L each, harvest the world's yield).
 export const LAND_SYSTEMS = [7, 16];
 

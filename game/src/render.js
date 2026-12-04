@@ -1,9 +1,9 @@
 // PERIAPSIS — canvas rendering. Every frame is drawn from the route state, so
 // the numbers on screen are the numbers the simulation computed. Big type,
 // high contrast: the cover must read at 300 px on the judge's contact sheet.
-import { SYSTEMS, ANOMALIES, FEATS, LEDGER } from './config.js';
+import { SYSTEMS, DISCOVERIES, FEATS } from './config.js';
 import { mulberry32 } from './random.js';
-import { earnedFeats, surveyValue } from './world.js';
+import { surveyValue } from './world.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -74,6 +74,13 @@ function drawPlanet(ctx, x, y, r, color, name) {
   for (let i = -2; i <= 2; i += 1) ctx.fillRect(x - r, y + i * r * 0.42 - r * 0.1, r * 2, r * 0.2);
   ctx.fillStyle = 'rgba(255,255,255,0.20)';
   ctx.fillRect(x - r, y - r * 0.75, r * 2, r * 0.16);
+  // Night side: a terminator shadow so the planet reads as a sphere, not a disc.
+  const night = ctx.createLinearGradient(x - r, y, x + r, y);
+  night.addColorStop(0, 'rgba(0,0,0,0)');
+  night.addColorStop(0.55, 'rgba(0,0,0,0.05)');
+  night.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = night;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
   ctx.restore();
   ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 2;
@@ -174,7 +181,7 @@ function drawLog(ctx, route, x, y, w, h, count) {
   text(ctx, 'DISCOVERY LOG', x + 12, y + 22, 13, DIM);
   const lines = route.log.slice(-count);
   lines.forEach((line, i) => {
-    text(ctx, line.slice(0, 74), x + 12, y + 46 + i * 20, 13, i === lines.length - 1 ? GOLD : DIM, 'normal');
+    text(ctx, line.slice(0, 38), x + 12, y + 46 + i * 20, 12, i === lines.length - 1 ? GOLD : DIM, 'normal');
   });
 }
 
@@ -233,7 +240,7 @@ export function drawCockpit(ctx, route) {
   drawGauges(ctx, route);
   drawRouteBox(ctx, route);
   drawLog(ctx, route, 16, 620, 300, 164, 6);
-  text(ctx, `DISCOVERIES ${route.discoveries}/30  ·  ANOMALIES ${route.anomalies}/40  ·  FEATS 18/24`, 340, 794, 13, DIM);
+  text(ctx, `DISCOVERIES ${route.discoveries}/30  ·  ANOMALIES ${route.anomalies}/40  ·  FEATS ${route.featsEarned().length}/24`, 340, 794, 13, DIM);
   if (f.windowOpen && !f.windowDecided) drawDecision(ctx, route);
   if (f.flame > 0) {
     text(ctx, `+2.1 AU — BURN AT PERIAPSIS`, VIEW_W / 2, 660, 22, GOLD, 'bold', 'center');
@@ -282,7 +289,7 @@ export function drawChart(ctx, route) {
   // Scan-vs-land panel.
   const x = 900, y = 220, w = 364, h = 210;
   panel(ctx, x, y, w, h);
-  text(ctx, `AT ${route.system.world} — ${route.system.name}`, x + 14, y + 28, 15, GOLD);
+  text(ctx, `AT ${route.system.name}`, x + 14, y + 28, 15, GOLD);
   text(ctx, '[E]  SCAN ORBIT   −2 L  ·  REVEALS YIELD', x + 14, y + 62, 15, INK);
   text(ctx, '[L]  LAND         −14 L ·  HARVEST + LOG', x + 14, y + 90, 15, INK);
   text(ctx, 'SCAN FIRST: A BLIND LANDING', x + 14, y + 118, 13, DIM, 'normal');
@@ -327,7 +334,7 @@ export function drawDebrief(ctx, route) {
   text(ctx, `${led.check} L  =  240 L  ✓`, x + w - 16, y + 252 - 8, 17, GREEN, 'bold', 'right');
   // Totals.
   text(ctx, `DISTANCE  ${route.au.toFixed(1)} AU  ·  AIR LEFT  ${route.air} H  ·  STORM  ${Math.max(0, route.storm)} H BEHIND YOU`, 64, 490, 18, INK);
-  text(ctx, `SURVEY VALUE  $${surveyValue().toLocaleString('en-US')}  (30 FINDS)  ·  ANOMALIES  ${route.anomalies}/40  ·  FEATS  ${earnedFeats().length}/24`, 64, 522, 18, INK);
+  text(ctx, `SURVEY VALUE  $${surveyValue().toLocaleString('en-US')}  (30 FINDS)  ·  ANOMALIES  ${route.anomalies}/40  ·  FEATS  ${route.featsEarned().length}/24`, 64, 522, 18, INK);
   // Discoveries list (two columns).
   panel(ctx, 660, 190, 556, 260);
   text(ctx, `DISCOVERIES — 30 FINDS, $${surveyValue().toLocaleString('en-US')}`, 676, 220, 15, GOLD);
@@ -337,8 +344,8 @@ export function drawDebrief(ctx, route) {
   right.forEach((d, i) => text(ctx, `${d.name}  $${d.value}`, 940, 244 + i * 13, 12, DIM, 'normal'));
   // Feats.
   panel(ctx, 64, 560, 1152, 180);
-  text(ctx, `FEATS — ${earnedFeats().length} OF 24 EARNED`, 80, 590, 15, GOLD);
-  const feats = earnedFeats();
+  const feats = route.featsEarned();
+  text(ctx, `FEATS — ${feats.length} OF 24 EARNED`, 80, 590, 15, GOLD);
   feats.forEach((f, i) => {
     const fx = 80 + (i % 6) * 188;
     const fy = 622 + Math.floor(i / 6) * 34;
