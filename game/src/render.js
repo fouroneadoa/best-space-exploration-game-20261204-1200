@@ -181,7 +181,7 @@ function drawLog(ctx, route, x, y, w, h, count) {
   text(ctx, 'DISCOVERY LOG', x + 12, y + 22, 13, DIM);
   const lines = route.log.slice(-count);
   lines.forEach((line, i) => {
-    text(ctx, line.slice(0, 38), x + 12, y + 46 + i * 20, 12, i === lines.length - 1 ? GOLD : DIM, 'normal');
+    text(ctx, line.slice(0, 42), x + 12, y + 46 + i * 20, 11, i === lines.length - 1 ? GOLD : DIM, 'normal');
   });
 }
 
@@ -239,7 +239,7 @@ export function drawCockpit(ctx, route) {
   drawAudit(ctx, route, `SYS ${Math.min(route.leg + 1, 24)}/24 · ${sys.name}`);
   drawGauges(ctx, route);
   drawRouteBox(ctx, route);
-  drawLog(ctx, route, 16, 620, 300, 164, 6);
+  drawLog(ctx, route, 16, 620, 316, 164, 6);
   text(ctx, `DISCOVERIES ${route.discoveries}/30  ·  ANOMALIES ${route.anomalies}/40  ·  FEATS ${route.featsEarned().length}/24`, 340, 794, 13, DIM);
   if (f.windowOpen && !f.windowDecided) drawDecision(ctx, route);
   if (f.flame > 0) {
@@ -252,12 +252,12 @@ export function drawChart(ctx, route) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   drawStars(ctx, -route.leg * 37);
   drawAudit(ctx, route, 'STAR CHART — THE VELA REACH');
-  // Route map: 24 systems on a winding path.
+  // Route map: 24 systems on a winding path, below the HUD panels.
   const pts = SYSTEMS.map((s, i) => {
     const t = i / 23;
     return {
-      x: 80 + t * 700 + Math.sin(i * 1.7) * 40,
-      y: 130 + t * 470 + Math.cos(i * 1.3) * 55,
+      x: 90 + t * 720 + Math.sin(i * 1.7) * 40,
+      y: 230 + t * 470 + Math.cos(i * 1.3) * 55,
       sys: s, i,
     };
   });
@@ -282,8 +282,8 @@ export function drawChart(ctx, route) {
     }
     if (p.i % 4 === 0 || cur) text(ctx, p.sys.world, p.x + 12, p.y + 4, 12, cur ? GOLD : DIM, 'bold');
   });
-  text(ctx, 'SOL GATE', 72, 124, 13, DIM, 'bold');
-  text(ctx, 'VELA GATE', 786, 636, 13, GOLD, 'bold');
+  text(ctx, 'SOL GATE', 70, 268, 13, DIM, 'bold');
+  text(ctx, 'VELA GATE', 790, 690, 13, GOLD, 'bold');
   drawGauges(ctx, route);
   drawRouteBox(ctx, route);
   // Scan-vs-land panel.
